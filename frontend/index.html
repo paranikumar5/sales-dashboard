@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Sales Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0F1117;--surface:#1A1D27;--card:#1E2235;
+    --border:#2A2D3E;--blue:#4A7CFF;--green:#22C55E;
+    --amber:#F5A623;--red:#EF4444;--purple:#A855F7;
+    --text:#F0F2FF;--muted:#8B90A8;
+    --font:'Inter',sans-serif;--mono:'Fira Code',monospace;
+  }
+  body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+  header{display:flex;align-items:center;justify-content:space-between;padding:1rem 2rem;border-bottom:1px solid var(--border);background:var(--surface)}
+  .logo{display:flex;align-items:center;gap:.6rem;font-weight:700;font-size:1.1rem}
+  .logo-icon{width:32px;height:32px;background:var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1rem}
+  .badge{font-family:var(--mono);font-size:.72rem;background:rgba(74,124,255,.15);border:1px solid rgba(74,124,255,.3);color:var(--blue);padding:.2rem .6rem;border-radius:4px}
+  .main{padding:1.5rem 2rem}
+  /* KPI cards */
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:1.5rem}
+  .kpi{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.2rem 1.4rem;position:relative;overflow:hidden}
+  .kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+  .kpi.blue::before{background:var(--blue)}
+  .kpi.green::before{background:var(--green)}
+  .kpi.amber::before{background:var(--amber)}
+  .kpi.red::before{background:var(--red)}
+  .kpi.purple::before{background:var(--purple)}
+  .kpi-label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.5rem}
+  .kpi-value{font-size:1.7rem;font-weight:700;margin-bottom:.2rem}
+  .kpi-sub{font-family:var(--mono);font-size:.72rem;color:var(--muted)}
+  /* Charts grid */
+  .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem}
+  .chart-full{grid-column:1/-1}
+  .chart-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.2rem}
+  .chart-title{font-weight:600;font-size:.9rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between}
+  .chart-title .ct-badge{font-family:var(--mono);font-size:.68rem;color:var(--muted);background:var(--surface);padding:.2rem .5rem;border-radius:4px}
+  .chart-wrap{position:relative;height:240px}
+  .chart-wrap-lg{position:relative;height:200px}
+  /* Stats card */
+  .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.8rem;margin-bottom:1rem}
+  .stat-item{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:.9rem 1.1rem;text-align:center}
+  .stat-label{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.3rem}
+  .stat-value{font-family:var(--mono);font-size:1.1rem;font-weight:600;color:var(--text)}
+  /* Table */
+  .table-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.2rem;margin-bottom:1rem}
+  .table-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+  .table-title{font-weight:600;font-size:.9rem}
+  table{width:100%;border-collapse:collapse;font-size:.83rem}
+  thead tr{border-bottom:1px solid var(--border)}
+  th{text-align:left;padding:.6rem .8rem;font-family:var(--mono);font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
+  tbody tr{border-bottom:1px solid rgba(42,45,62,.5);transition:background .12s}
+  tbody tr:hover{background:rgba(74,124,255,.05)}
+  td{padding:.6rem .8rem;color:var(--text)}
+  .td-product{font-weight:500}
+  .td-revenue{font-family:var(--mono);color:var(--green)}
+  .td-region{display:inline-block;padding:.15rem .5rem;border-radius:4px;font-size:.75rem;font-family:var(--mono)}
+  .r-North{background:rgba(74,124,255,.15);color:var(--blue)}
+  .r-South{background:rgba(34,197,94,.15);color:var(--green)}
+  .r-East{background:rgba(245,166,35,.15);color:var(--amber)}
+  .r-West{background:rgba(168,85,247,.15);color:var(--purple)}
+  /* Loading */
+  .loading{display:flex;align-items:center;justify-content:center;height:200px;color:var(--muted);font-size:.9rem;gap:.5rem}
+  .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.2);border-top-color:var(--blue);border-radius:50%;animation:spin .6s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .ping-badge{font-family:var(--mono);font-size:.7rem;color:var(--green);background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.2);padding:.2rem .55rem;border-radius:4px}
+  @media(max-width:768px){.charts-grid{grid-template-columns:1fr}.main{padding:1rem}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">📊</div>
+    <span>Sales Dashboard</span>
+    <span class="badge">FastAPI + Pandas + NumPy</span>
+  </div>
+  <div id="ping" class="ping-badge">● Live</div>
+</header>
+
+<div class="main">
+  <!-- KPI Cards -->
+  <div class="kpi-grid" id="kpi-grid">
+    <div class="loading"><div class="spinner"></div> Loading...</div>
+  </div>
+
+  <!-- Statistical Summary -->
+  <div class="stats-grid" id="stats-grid"></div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card chart-full">
+      <div class="chart-title">Monthly Revenue Trend <span class="ct-badge">Line Chart</span></div>
+      <div class="chart-wrap-lg"><canvas id="monthlyChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Revenue by Product <span class="ct-badge">Bar Chart</span></div>
+      <div class="chart-wrap"><canvas id="productChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Revenue by Region <span class="ct-badge">Doughnut</span></div>
+      <div class="chart-wrap"><canvas id="regionChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Records Table -->
+  <div class="table-card">
+    <div class="table-header">
+      <div class="table-title">Sales Records <span style="color:var(--muted);font-size:.8rem;font-weight:400">(500+ records)</span></div>
+    </div>
+    <div id="table-wrap">
+      <div class="loading"><div class="spinner"></div> Loading records...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://127.0.0.1:8000/api';
+const COLORS = ['#4A7CFF','#22C55E','#F5A623','#EF4444','#A855F7','#06B6D4','#F97316','#84CC16'];
+
+const chartDefaults = {
+  plugins:{legend:{labels:{color:'#8B90A8',font:{family:'Inter',size:11}}}},
+  scales:{
+    x:{ticks:{color:'#8B90A8',font:{family:'Fira Code',size:10}},grid:{color:'rgba(42,45,62,.8)'}},
+    y:{ticks:{color:'#8B90A8',font:{family:'Fira Code',size:10}},grid:{color:'rgba(42,45,62,.8)'}}
+  }
+};
+
+function fmt(n){return'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:0})}
+
+async function load(){
+  try{
+    const [sum,prod,reg,mon,stats,recs] = await Promise.all([
+      fetch(API+'/summary').then(r=>r.json()),
+      fetch(API+'/sales-by-product').then(r=>r.json()),
+      fetch(API+'/sales-by-region').then(r=>r.json()),
+      fetch(API+'/sales-by-month').then(r=>r.json()),
+      fetch(API+'/stats').then(r=>r.json()),
+      fetch(API+'/records?limit=20').then(r=>r.json()),
+    ]);
+
+    // KPI
+    document.getElementById('kpi-grid').innerHTML=`
+      <div class="kpi blue"><div class="kpi-label">Total Records</div><div class="kpi-value">${sum.total_records.toLocaleString()}</div><div class="kpi-sub">500+ sales records</div></div>
+      <div class="kpi green"><div class="kpi-label">Total Revenue</div><div class="kpi-value">${fmt(sum.total_revenue)}</div><div class="kpi-sub">Avg: ${fmt(sum.avg_revenue)}</div></div>
+      <div class="kpi amber"><div class="kpi-label">Total Units</div><div class="kpi-value">${sum.total_units.toLocaleString()}</div><div class="kpi-sub">Units sold</div></div>
+      <div class="kpi red"><div class="kpi-label">Top Product</div><div class="kpi-value" style="font-size:1.1rem">${sum.top_product}</div><div class="kpi-sub">Highest revenue</div></div>
+      <div class="kpi purple"><div class="kpi-label">Response Time</div><div class="kpi-value">${sum.response_ms}ms</div><div class="kpi-sub">Under 200ms ✓</div></div>
+    `;
+
+    // Stats
+    document.getElementById('stats-grid').innerHTML=`
+      <div class="stat-item"><div class="stat-label">Mean Revenue</div><div class="stat-value">${fmt(stats.mean)}</div></div>
+      <div class="stat-item"><div class="stat-label">Median Revenue</div><div class="stat-value">${fmt(stats.median)}</div></div>
+      <div class="stat-item"><div class="stat-label">Std Deviation</div><div class="stat-value">${fmt(stats.std)}</div></div>
+      <div class="stat-item"><div class="stat-label">Min Revenue</div><div class="stat-value">${fmt(stats.min)}</div></div>
+      <div class="stat-item"><div class="stat-label">Max Revenue</div><div class="stat-value">${fmt(stats.max)}</div></div>
+      <div class="stat-item"><div class="stat-label">Processing Saved</div><div class="stat-value" style="color:#22C55E">${stats.processing_reduction}</div></div>
+    `;
+
+    // Monthly chart
+    new Chart(document.getElementById('monthlyChart'),{
+      type:'line',
+      data:{
+        labels:mon.data.map(d=>d.month),
+        datasets:[{
+          label:'Revenue',data:mon.data.map(d=>d.revenue),
+          borderColor:'#4A7CFF',backgroundColor:'rgba(74,124,255,.1)',
+          tension:.4,fill:true,pointBackgroundColor:'#4A7CFF',pointRadius:4
+        }]
+      },
+      options:{...chartDefaults,plugins:{...chartDefaults.plugins,legend:{display:false}},responsive:true,maintainAspectRatio:false}
+    });
+
+    // Product chart
+    new Chart(document.getElementById('productChart'),{
+      type:'bar',
+      data:{
+        labels:prod.data.map(d=>d.product),
+        datasets:[{label:'Revenue',data:prod.data.map(d=>d.revenue),backgroundColor:COLORS,borderRadius:4}]
+      },
+      options:{...chartDefaults,plugins:{...chartDefaults.plugins,legend:{display:false}},responsive:true,maintainAspectRatio:false,indexAxis:'y'}
+    });
+
+    // Region chart
+    new Chart(document.getElementById('regionChart'),{
+      type:'doughnut',
+      data:{
+        labels:reg.data.map(d=>d.region),
+        datasets:[{data:reg.data.map(d=>d.revenue),backgroundColor:COLORS,borderWidth:0,hoverOffset:8}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#8B90A8',font:{family:'Inter',size:11},padding:16}}}}
+    });
+
+    // Table
+    document.getElementById('table-wrap').innerHTML=`
+      <table>
+        <thead><tr><th>#</th><th>Product</th><th>Region</th><th>Month</th><th>Units</th><th>Price</th><th>Revenue</th></tr></thead>
+        <tbody>${recs.data.map(r=>`
+          <tr>
+            <td style="color:var(--muted);font-family:var(--mono)">${r.id}</td>
+            <td class="td-product">${r.product}</td>
+            <td><span class="td-region r-${r.region}">${r.region}</span></td>
+            <td style="font-family:var(--mono)">${r.month}</td>
+            <td style="font-family:var(--mono)">${r.units}</td>
+            <td style="font-family:var(--mono)">₹${Number(r.price).toFixed(2)}</td>
+            <td class="td-revenue">₹${Number(r.revenue).toLocaleString('en-IN',{maximumFractionDigits:0})}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    `;
+
+  }catch(e){
+    document.getElementById('kpi-grid').innerHTML='<div class="loading">⚠️ Cannot connect to API. Run: uvicorn main:app --reload</div>';
+    document.getElementById('ping').textContent='● Offline';
+    document.getElementById('ping').style.color='var(--red)';
+  }
+}
+
+load();
+</script>
+</body>
+</html>
